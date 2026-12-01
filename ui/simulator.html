@@ -57,6 +57,7 @@
   .live .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue-mark); }
   .head .sim { color: var(--text-3); font-size: 12.5px; }
   .head .open { margin-left: auto; font-weight: var(--ds-weight-semibold); }
+  .head .signout { font-size: 13px; font-weight: var(--ds-weight-semibold); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; align-items: start; }
   @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .card { background: var(--card); border: 1px solid var(--line); border-top: var(--ds-card-top-width) solid var(--ds-card-top-color);
@@ -178,6 +179,10 @@ async function api(path, body) {
   } catch (e) {
     throw new Error("Can’t reach the server. Check that server.py is running.");
   }
+  if (res.status === 401) {  // the session ended: sign in again, then come back here
+    location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search);
+    throw new Error("Sign in required");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `The server returned an error (HTTP ${res.status}).`);
   return data;
@@ -271,7 +276,8 @@ function render() {
     h("header", { class: "head" }, h("h1", {}, "Agent Simulator · AG-101"),
       h("span", { class: "live" }, h("span", { class: "dot" }), "Live"),
       h("span", { class: "sim" }, "Synthetic data · you play the owner and the AI agent"),
-      h("a", { class: "open", href: "/", target: "dashboard" }, "Open dashboard ↗")),
+      h("a", { class: "open", href: "/", target: "dashboard" }, "Open dashboard ↗"),
+      S.authEnabled ? h("a", { class: "signout", href: "/logout" }, "Sign out") : null),
     h("div", { class: "cols" }, ownerColumn(), agentColumn()),
     h("div", { class: "foot" }, h("button", { class: "btn", "data-key": "reset", disabled: !!S.busy, onclick: resetSession },
       "Reset live session"))));
@@ -359,7 +365,10 @@ function listen() {
 
 (async () => {
   render();
-  try { await loadState(); syncPayForm(selectedTask()); } catch (e) { S.error = e.message; }
+  try {
+    S.authEnabled = (await api("/api/auth/session")).auth_enabled;  // shows "Sign out" only when login is on
+    await loadState(); syncPayForm(selectedTask());
+  } catch (e) { S.error = e.message; }
   render();
   listen();
 })();

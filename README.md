@@ -18,6 +18,32 @@ python -m unittest discover -s tests
 Other entry points: `python engine.py replay S2 --mode controls_plus_monitoring`,
 `python engine.py replay-all`, `python engine.py reset`.
 
+## Demo login
+
+Every page and API route needs a sign-in, apart from the login page, the login and logout endpoints and the theme
+files in `ui/styles/`. This is single-user access control for the Money20/20 demo (`auth.py`), not production
+authentication.
+
+| | |
+| --- | --- |
+| Email | `money2020@demo.com` |
+| Password | `demo@money2020` |
+
+Open `http://127.0.0.1:8000/`. You are sent to the sign-in page, and then back to the page you asked for. Use
+**Sign out** in the header to end the session. A session is a signed, HttpOnly, SameSite=Lax cookie that ends
+after 30 minutes without activity; each page load or API call restarts the 30 minutes. API calls without a session get `401` JSON.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `DEMO_USERNAME` | `money2020@demo.com` | Login email (not case-sensitive). |
+| `DEMO_PASSWORD` | `demo@money2020` | Never logged or printed. |
+| `SESSION_TIMEOUT_MINUTES` | `30` | Minutes of inactivity before you must sign in again. |
+| `SESSION_SECRET` | random at each start | Signs the session cookie. Set it to keep people signed in across server restarts. |
+| `AUTH_ENABLED` | `true` | `false` turns login off for local development. |
+
+To turn login off, put `AUTH_ENABLED=false` in `.env`, or run `$env:AUTH_ENABLED = "false"` in PowerShell
+(`set AUTH_ENABLED=false` in cmd) before `python server.py`. The server prints `Demo login: off` at startup.
+
 ## How it fits together
 
 | Layer | Module | What it decides |

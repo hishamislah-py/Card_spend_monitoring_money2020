@@ -21,6 +21,7 @@ sys.path.insert(0, ROOT)
 import ai  # noqa: E402
 import engine  # noqa: E402
 import server  # noqa: E402
+from tests.support import sign_in  # noqa: E402
 
 DUMMY_KEY = "gsk_test_dummy_key_0123456789"
 MODEL = "test-model"
@@ -119,6 +120,7 @@ class AIServerTestCase(unittest.TestCase):
         cls.server = server.make_server(port=0, quiet=True, ai_service=cls.service)
         cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        sign_in(cls.server)
 
     @classmethod
     def tearDownClass(cls):

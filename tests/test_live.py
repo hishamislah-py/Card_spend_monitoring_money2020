@@ -17,6 +17,7 @@ sys.path.insert(0, ROOT)
 import ai  # noqa: E402
 import engine  # noqa: E402
 import server  # noqa: E402
+from tests.support import sign_in  # noqa: E402
 
 DAY = "2026-10-30"
 WINDOW = {"valid_from": f"{DAY}T09:00:00Z", "valid_to": f"{DAY}T17:00:00Z"}
@@ -157,6 +158,7 @@ class LiveServerTestCase(unittest.TestCase):
             client=summary_client, model="test-model", cache_dir=cls.cache_dir))
         cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        sign_in(cls.server)
 
     @classmethod
     def tearDownClass(cls):
