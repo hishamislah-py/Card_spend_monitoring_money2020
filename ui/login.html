@@ -7,9 +7,9 @@
 <meta name="color-scheme" content="dark light" />
 <script>
   (function () {
-    var pref = 'system';
+    var pref = 'dark';
     try { var v = localStorage.getItem('ds-theme'); if (v === 'light' || v === 'dark') pref = v; } catch (e) {}
-    var light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+    var light = pref === 'light';
     document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
   })();
 </script>
@@ -26,7 +26,7 @@
     --blue-soft: var(--ds-accent-subtle); --blue-line: var(--ds-accent-border); --blue-mark: var(--ds-accent-indicator);
     --red: var(--ds-danger); --red-soft: var(--ds-danger-subtle); --red-line: var(--ds-danger-border);
   }
-  .theme-toggle { position: fixed; left: 16px; bottom: 16px; z-index: 15; display: flex; gap: 4px; padding: 4px; border-radius: 8px;
+  .theme-toggle { position: fixed; right: 16px; top: 16px; z-index: 15; display: flex; gap: 4px; padding: 4px; border-radius: 8px;
                   background: var(--ds-shell-bg); border: 1px solid var(--ds-shell-border); box-shadow: var(--ds-card-shadow); }
   .theme-toggle button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-shell-text);
                          font-size: 12.5px; font-weight: var(--ds-weight-semibold); cursor: pointer; }
@@ -89,7 +89,6 @@
 <div class="theme-toggle" role="group" aria-label="Colour theme">
   <button type="button" data-pref="light" aria-pressed="false">Light</button>
   <button type="button" data-pref="dark" aria-pressed="false">Dark</button>
-  <button type="button" data-pref="system" aria-pressed="false">System</button>
 </div>
 <script type="module">
   import { initTheme, setPreference, getPreference } from "/styles/theme.js";
