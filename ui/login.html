@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · AG-101 Agent Spend Monitor</title>
+<meta name="color-scheme" content="dark light" />
+<script>
+  (function () {
+    var pref = 'system';
+    try { var v = localStorage.getItem('ds-theme'); if (v === 'light' || v === 'dark') pref = v; } catch (e) {}
+    var light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+  })();
+</script>
+<link rel="stylesheet" href="/styles/theme.css" />
+<link rel="stylesheet" href="/styles/components.css" />
+<style>
+  /* Green & Mint: the same token mapping as the dashboard (ui/index.html) and simulator. */
+  :root {
+    --font: var(--ds-font-sans);
+    --bg: var(--ds-bg-canvas); --card: var(--ds-bg-surface); --line: var(--ds-border-default); --line-2: var(--ds-border-strong);
+    --soft: var(--ds-bg-sunken);
+    --text: var(--ds-text-primary); --text-2: var(--ds-text-secondary); --text-3: var(--ds-text-tertiary);
+    --blue: var(--ds-text-accent); --blue-fill: var(--ds-fill-strong); --blue-hover: var(--ds-fill-strong-hover);
+    --blue-soft: var(--ds-accent-subtle); --blue-line: var(--ds-accent-border); --blue-mark: var(--ds-accent-indicator);
+    --red: var(--ds-danger); --red-soft: var(--ds-danger-subtle); --red-line: var(--ds-danger-border);
+  }
+  .theme-toggle { position: fixed; left: 16px; bottom: 16px; z-index: 15; display: flex; gap: 4px; padding: 4px; border-radius: 8px;
+                  background: var(--ds-shell-bg); border: 1px solid var(--ds-shell-border); box-shadow: var(--ds-card-shadow); }
+  .theme-toggle button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-shell-text);
+                         font-size: 12.5px; font-weight: var(--ds-weight-semibold); cursor: pointer; }
+  .theme-toggle button:hover { background: var(--ds-shell-hover); }
+  .theme-toggle button[aria-pressed="true"] { background: var(--ds-shell-active-bg); color: var(--ds-shell-text-hi);
+                                              box-shadow: inset 0 0 0 1px var(--ds-shell-accent); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: var(--ds-weight-regular) 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  h1, h2, p { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--ds-focus-ring); outline-offset: 2px; border-radius: 4px; }
+
+  .wrap { max-width: 1440px; min-height: 100vh; margin: 0 auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 20px; }
+  .stage { flex: 1; display: grid; place-items: center; padding: 24px 0 64px; }
+  .card { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--line);
+          border-top: var(--ds-card-top-width) solid var(--ds-card-top-color); border-radius: 12px; box-shadow: var(--ds-card-shadow);
+          padding: 28px 28px 24px; }
+  .card h2 { font-size: 20px; font-weight: var(--ds-weight-semibold); letter-spacing: -.01em; line-height: 1.3; }
+  .sub { margin-top: 2px; color: var(--text-2); font-size: 13px; }
+  form { margin-top: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-label { color: var(--text-3); font-size: 12px; font-weight: var(--ds-weight-semibold); }
+  .input { height: 38px; width: 100%; padding: 0 11px; border: 1px solid var(--ds-border-input); border-radius: 8px;
+           background: var(--ds-bg-input); color: var(--text); }
+  .input:hover { border-color: var(--ds-border-input-hover); }
+  .input[aria-invalid="true"] { border-color: var(--red-line); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 8px;
+         border: 1px solid var(--line-2); background: var(--card); font-weight: var(--ds-weight-semibold); cursor: pointer; white-space: nowrap; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-primary { background: var(--blue-fill); border-color: var(--blue-fill); color: var(--ds-on-fill-strong); }
+  .btn-primary:hover:not(:disabled) { background: var(--blue-hover); border-color: var(--blue-hover); }
+  .btn-block { width: 100%; margin-top: 4px; }
+  .error { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--red-line); background: var(--red-soft); color: var(--red);
+           font-weight: var(--ds-weight-semibold); font-size: 13px; }
+  .error[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="stage">
+    <section class="card" aria-labelledby="signin-title">
+      <h2 id="signin-title">Agent Spend Monitor</h2>
+      <p class="sub">Sign in to continue</p>
+      <!-- method="post" keeps the password out of the URL even before the script below has loaded. -->
+      <form id="login" method="post" action="/api/auth/login" novalidate>
+        <div id="error" class="error" role="alert" hidden>Invalid email or password</div>
+        <label class="field"><span class="field-label">Username</span>
+          <input class="input" id="email" name="email" type="text" inputmode="email" autocomplete="username"
+                 autocapitalize="off" spellcheck="false" autofocus></label>
+        <label class="field"><span class="field-label">Password</span>
+          <input class="input" id="password" name="password" type="password" autocomplete="current-password"></label>
+        <input type="hidden" id="next" name="next" value="/">
+        <button class="btn btn-primary btn-block" id="submit" type="submit">Sign in</button>
+      </form>
+    </section>
+  </main>
+</div>
+<div class="theme-toggle" role="group" aria-label="Colour theme">
+  <button type="button" data-pref="light" aria-pressed="false">Light</button>
+  <button type="button" data-pref="dark" aria-pressed="false">Dark</button>
+  <button type="button" data-pref="system" aria-pressed="false">System</button>
+</div>
+<script type="module">
+  import { initTheme, setPreference, getPreference } from "/styles/theme.js";
+  const buttons = document.querySelectorAll(".theme-toggle button");
+  const sync = () => buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pref === getPreference())));
+  buttons.forEach(b => b.addEventListener("click", () => { setPreference(b.dataset.pref); sync(); }));
+  addEventListener("storage", e => { if (e.key === "ds-theme") sync(); });
+  initTheme(); sync();
+</script>
+<script>
+"use strict";
+(function () {
+  const $ = id => document.getElementById(id);
+  const form = $("login"), error = $("error"), submit = $("submit"), email = $("email"), password = $("password");
+  const params = new URLSearchParams(location.search);
+  let next = params.get("next") || "/";
+  if (location.hash && next.indexOf("#") < 0) next += location.hash;  // keep the open case (#case/...) across sign-in
+  $("next").value = next;
+
+  function showError(text) {
+    error.textContent = text;
+    error.hidden = false;
+    email.setAttribute("aria-invalid", "true");
+    password.setAttribute("aria-invalid", "true");
+  }
+  function clearError() {
+    error.hidden = true;
+    email.removeAttribute("aria-invalid");
+    password.removeAttribute("aria-invalid");
+  }
+  if (params.get("error")) showError("Invalid email or password");
+  email.addEventListener("input", clearError);
+  password.addEventListener("input", clearError);
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    submit.disabled = true;
+    submit.textContent = "Signing in…";
+    let res, body = {};
+    try {
+      res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
+                                             body: JSON.stringify({ email: email.value, password: password.value, next }) });
+      body = await res.json().catch(() => ({}));
+    } catch (err) {
+      res = null;
+    }
+    if (res && res.ok) {
+      location.replace(body.redirect || "/");
+      return;
+    }
+    submit.disabled = false;
+    submit.textContent = "Sign in";
+    if (!res) showError("Can’t reach the monitoring server. Check that server.py is running.");
+    else if (res.status === 401) showError("Invalid email or password");
+    else showError(body.error || `The server returned an error (HTTP ${res.status}).`);
+    password.value = "";
+    password.focus();
+  });
+})();
+</script>
+</body>
+</html>

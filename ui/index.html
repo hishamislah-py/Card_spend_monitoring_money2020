@@ -62,6 +62,7 @@
   .app-head { display: flex; align-items: center; gap: 12px; }
   .app-head h1 { font-size: 18px; font-weight: var(--ds-weight-bold); letter-spacing: -.01em; }
   .app-head .sim { margin-left: auto; color: var(--text-3); font-size: 12.5px; }
+  .app-head .signout { font-size: 13px; font-weight: var(--ds-weight-semibold); }
   .live-pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 12.5px;
                font-weight: var(--ds-weight-bold); border: 1px solid; }
   .live-pill.on { background: var(--green-soft); color: var(--green); border-color: var(--green-line); }
@@ -380,10 +381,16 @@ async function api(path, opts = {}) {
     render();
     throw Object.assign(new Error("offline"), { offline: true });
   }
+  if (res.status === 401) toLogin();
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(body.error || `The server returned an error (HTTP ${res.status}).`), { status: res.status });
   if (S.error && S.error.startsWith("Can’t reach")) { S.error = null; render(); }
   return body;
+}
+// The session ended (signed out elsewhere, or 30 minutes idle): sign in again, then come back here.
+function toLogin() {
+  location.href = "/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash);
+  throw Object.assign(new Error("Sign in required"), { offline: true });
 }
 function showError(e) {
   if (e && e.offline) return;  // the offline banner is already showing
@@ -712,7 +719,8 @@ function render() {
   app.replaceChildren(h("div", { class: "wrap" },
     h("header", { class: "app-head" }, h("h1", {}, "AG-101 Agent Spend Monitor"),
       liveStatus(),
-      h("span", { class: "sim" }, "Synthetic data · simulation only")),
+      h("span", { class: "sim" }, "Synthetic data · simulation only"),
+      S.authEnabled ? h("a", { class: "signout", href: "/logout" }, "Sign out") : null),
     S.error ? h("div", { class: "banner", role: "alert" }, h("span", { class: "spacer" }, S.error),
       h("button", { class: "btn btn-sm", "data-key": "retry", onclick: retry }, "Retry"),
       h("button", { class: "btn btn-sm", "data-key": "dismiss", onclick: () => { S.error = null; render(); } }, "Dismiss")) : null,
@@ -1291,6 +1299,7 @@ async function boot() {
   if (!history.state || typeof history.state.idx !== "number") history.replaceState({ idx: 0 }, "");
   render();
   try {
+    S.authEnabled = (await api("/api/auth/session")).auth_enabled;  // shows "Sign out" only when login is on
     await loadScenarios();
     await Promise.all([loadFeed(), loadOverview(), loadCases(), loadAlerts()]);
   } catch (e) {

@@ -7,6 +7,12 @@ services:
     environment:
       GROQ_API_KEY: ${GROQ_API_KEY}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      # Demo login (auth.py). Set SESSION_SECRET to keep people signed in across container restarts.
+      DEMO_USERNAME: ${DEMO_USERNAME:-money2020@demo.com}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo@money2020}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-30}
+      AUTH_ENABLED: ${AUTH_ENABLED:-true}
     volumes:
       - card-data:/app/data
     restart: unless-stopped

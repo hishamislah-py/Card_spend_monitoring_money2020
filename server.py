@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import ai
+import auth
 import engine
 
 UI_DIR = os.path.join(engine.ROOT, "ui")
@@ -373,24 +374,49 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- responses
 
-    def send_json(self, status, payload):
+    def send_json(self, status, payload, headers=()):
         body = json.dumps(dict(payload, simulation=True), ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        for name, value in headers:
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
+
+    def end_headers(self):
+        # Sliding session: every signed-in request renews the cookie, so the timeout counts from the last activity.
+        if getattr(self, "renewed_session", None):
+            self.send_header("Set-Cookie", self.renewed_session)
+        super().end_headers()
+
+    def redirect(self, location, headers=(), status=302):
+        self.send_response(status)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        for name, value in headers:
+            self.send_header(name, value)
+        self.end_headers()
 
     def send_sse(self, event, payload):
         data = json.dumps(dict(payload, simulation=True), ensure_ascii=False)
         self.wfile.write(f"event: {event}\ndata: {data}\n\n".encode("utf-8"))
         self.wfile.flush()
 
-    def read_json_body(self):
-        length = int(self.headers.get("Content-Length") or 0)
+    def read_body(self):
+        """Read the whole request body up front, whatever the route does with it. Answering with unread data left on
+        the socket makes Windows reset the connection, and the client sees a network error instead of the reply."""
         try:
-            return json.loads(self.rfile.read(length) or b"{}")
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        self.body = self.rfile.read(length) if length > 0 else b""
+
+    def read_json_body(self):
+        try:
+            return json.loads(self.body or b"{}")
         except (ValueError, UnicodeDecodeError):
             raise ApiError(400, "Request body must be JSON")
 
@@ -406,7 +432,17 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         parts = [p for p in url.path.split("/") if p]
         query = parse_qs(url.query)
+        self.renewed_session = None
+        self.read_body()
         try:
+            if self.auth_route(method, url, parts, query):
+                return
+            if not self.signed_in():
+                if (parts and parts[0] == "api") or method != "GET":
+                    raise ApiError(401, "Sign in required")
+                return self.redirect(auth.login_url(self.path))
+            if self.server.auth.enabled:
+                self.renewed_session = self.server.auth.set_cookie()
             if not parts or parts[0] != "api":
                 if method != "GET":
                     raise ApiError(404, "Not found")
@@ -420,6 +456,67 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, payload)
         except ApiError as e:
             self.send_json(e.status, {"error": str(e)})
+
+    # ---- demo login
+
+    def signed_in(self):
+        settings = self.server.auth
+        return not settings.enabled or settings.user_from_cookie_header(self.headers.get("Cookie")) is not None
+
+    def auth_route(self, method, url, parts, query):
+        """The routes open without a session: the login page, login and logout, and the theme files. Returns True
+        when it handled the request."""
+        settings = self.server.auth
+        path = url.path.rstrip("/") or "/"
+        if method == "GET" and path in (auth.LOGIN_PATH, "/login.html"):
+            if self.signed_in():
+                self.redirect(auth.safe_next(query.get("next", ["/"])[0]))
+            else:
+                self.serve_static("login.html")
+            return True
+        if method == "GET" and path == "/logout":
+            self.redirect(auth.LOGIN_PATH, [("Set-Cookie", settings.clear_cookie())])
+            return True
+        if parts[:2] == ["api", "auth"]:
+            if method == "POST" and parts[2:] == ["login"]:
+                self.login()
+            elif method == "POST" and parts[2:] == ["logout"]:
+                self.send_json(200, {"signed_in": False}, [("Set-Cookie", settings.clear_cookie())])
+            elif method == "GET" and parts[2:] == ["session"]:
+                self.send_json(200, {"auth_enabled": settings.enabled, "signed_in": self.signed_in()})
+            else:
+                raise ApiError(404, "Not found")
+            return True
+        if method == "GET" and parts and parts[0] == "styles":
+            # Open only if the file really is under ui/styles ("/styles/../index.html" must still need a session).
+            styles = os.path.realpath(os.path.join(UI_DIR, "styles"))
+            if os.path.realpath(os.path.join(UI_DIR, url.path.lstrip("/"))).startswith(styles + os.sep):
+                self.serve_static(url.path)
+                return True
+        return False
+
+    def login(self):
+        """Check the demo credentials and set the session cookie. Takes JSON from the login page's script, or a plain
+        form post if the script has not loaded. The password is never logged or echoed back."""
+        settings = self.server.auth
+        is_form = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() == \
+            "application/x-www-form-urlencoded"
+        if is_form:
+            body = {k: v[0] for k, v in parse_qs(self.body.decode("utf-8", "replace")).items()}
+        else:
+            body = self.read_json_body()
+            if not isinstance(body, dict):
+                raise ApiError(400, "Request body must be a JSON object")
+        target = auth.safe_next(body.get("next", "/"))
+        if not settings.check(body.get("email"), body.get("password")):
+            if is_form:
+                back = auth.login_url(target)
+                return self.redirect(back + ("&" if "?" in back else "?") + "error=1", status=303)
+            raise ApiError(401, auth.INVALID_LOGIN)
+        cookie = ("Set-Cookie", settings.set_cookie())
+        if is_form:
+            return self.redirect(target, [cookie], status=303)
+        self.send_json(200, {"signed_in": True, "redirect": target}, [cookie])
 
     def route_api(self, method, route, query):
         app = self.app
@@ -940,9 +1037,10 @@ def replay_guard(app, case_id):
     return app.replay_lock
 
 
-def make_server(host="127.0.0.1", port=8000, quiet=False, ai_service=None):
+def make_server(host="127.0.0.1", port=8000, quiet=False, ai_service=None, auth_settings=None):
     server = ThreadingHTTPServer((host, port), Handler)
     server.app = AppState(ai_service or ai.AIService())
+    server.auth = auth_settings or auth.Auth.from_env()
     server.quiet = quiet
     return server
 
@@ -958,6 +1056,7 @@ def main(argv=None):
     server = make_server(port=args.port)
     print(f"AG-101 Agent Spend Monitor (simulation) on http://127.0.0.1:{server.server_address[1]}/ "
           f"— AI assist: Groq {server.app.ai.model}")
+    print(f"Demo login: {server.auth.username}" if server.auth.enabled else "Demo login: off (AUTH_ENABLED=false)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

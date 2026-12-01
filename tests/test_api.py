@@ -16,6 +16,7 @@ sys.path.insert(0, ROOT)
 import ai  # noqa: E402
 import engine  # noqa: E402
 import server  # noqa: E402
+from tests.support import sign_in  # noqa: E402
 
 
 def file_hash(path):
@@ -35,6 +36,7 @@ class ApiTestCase(unittest.TestCase):
         cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
+        sign_in(cls.server)
 
     @classmethod
     def tearDownClass(cls):

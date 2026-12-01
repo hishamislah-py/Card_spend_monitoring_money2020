@@ -14,9 +14,11 @@ sys.path.insert(0, ROOT)
 import ai  # noqa: E402
 import engine  # noqa: E402
 import server  # noqa: E402
+from tests.support import sign_in  # noqa: E402
 
 UI_FILE = os.path.join(ROOT, "ui", "index.html")
 SIMULATOR_FILE = os.path.join(ROOT, "ui", "simulator.html")
+LOGIN_FILE = os.path.join(ROOT, "ui", "login.html")
 LIVE_PATHS = ["/api/live/tasks", "/api/live/actions", "/api/live/payments", "/api/live/state", "/api/live/reset",
               "/api/live/events"]
 
@@ -37,10 +39,13 @@ class TestUi(unittest.TestCase):
             client=offline_client, model="test-model", cache_dir=cls.cache_dir))
         cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        sign_in(cls.server)
         with open(UI_FILE, encoding="utf-8") as f:
             cls.html = f.read()
         with open(SIMULATOR_FILE, encoding="utf-8") as f:
             cls.simulator = f.read()
+        with open(LOGIN_FILE, encoding="utf-8") as f:
+            cls.login = f.read()
 
     @classmethod
     def tearDownClass(cls):
@@ -56,7 +61,7 @@ class TestUi(unittest.TestCase):
             self.assertEqual(resp.read().decode("utf-8"), self.html)
 
     def test_self_contained(self):
-        for page in (self.html, self.simulator):
+        for page in (self.html, self.simulator, self.login):
             for needle in ("http://", "https://"):
                 self.assertNotIn(needle, page)
             # Only the local theme files under /styles/ may be loaded; nothing remote or from elsewhere.
@@ -75,6 +80,17 @@ class TestUi(unittest.TestCase):
         lowered = self.simulator.lower()
         for word in ("fraud", "malicious", "compromised", "attack"):
             self.assertNotIn(word, lowered)
+
+    def test_login_page_and_sign_out(self):
+        for text in ("Agent Spend Monitor", "Sign in to continue", "Username", "Sign in", "Invalid email or password",
+                     'autocomplete="current-password"', 'method="post"', "/api/auth/login", "/styles/theme.css"):
+            with self.subTest(text=text):
+                self.assertIn(text, self.login)
+        for page in (self.html, self.simulator):
+            self.assertIn('"/logout"', page)
+            self.assertIn("Sign out", page)
+            self.assertIn("/api/auth/session", page)
+            self.assertIn("res.status === 401", page)
 
     def test_dashboard_live_mode(self):
         self.assertNotIn("view-toggle", self.html)  # one combined dashboard: replay and live together
