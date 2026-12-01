@@ -32,7 +32,7 @@
     --grey-soft: var(--ds-bg-neutral-tint); --grey-line: var(--ds-border-default);
     --mismatch: var(--ds-danger-subtle); --fresh: var(--ds-warning-subtle);
   }
-  .theme-toggle { display: flex; flex: none; gap: 4px; padding: 4px; border-radius: 8px;
+  .theme-toggle { position: fixed; left: 16px; bottom: 16px; z-index: 15; display: flex; gap: 4px; padding: 4px; border-radius: 8px;
                   background: var(--ds-shell-bg); border: 1px solid var(--ds-shell-border); box-shadow: var(--ds-card-shadow); }
   .theme-toggle button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-shell-text);
                          font-size: 12.5px; font-weight: var(--ds-weight-semibold); cursor: pointer; }
@@ -305,7 +305,6 @@
 
 <script>
 "use strict";
-const THEME_TOGGLE = document.querySelector(".theme-toggle");  // lives in the header; moved there on each render
 
 // ---------------------------------------------------------------- labels
 const SIGNAL_LABEL = {
@@ -720,8 +719,7 @@ function render() {
     h("header", { class: "app-head" }, h("h1", {}, "AG-101 Agent Spend Monitor"),
       liveStatus(),
       h("span", { class: "sim" }, "Synthetic data · simulation only"),
-      S.authEnabled ? h("a", { class: "signout", href: "/logout" }, "Sign out") : null,
-      THEME_TOGGLE),
+      S.authEnabled ? h("a", { class: "signout", href: "/logout" }, "Sign out") : null),
     S.error ? h("div", { class: "banner", role: "alert" }, h("span", { class: "spacer" }, S.error),
       h("button", { class: "btn btn-sm", "data-key": "retry", onclick: retry }, "Retry"),
       h("button", { class: "btn btn-sm", "data-key": "dismiss", onclick: () => { S.error = null; render(); } }, "Dismiss")) : null,

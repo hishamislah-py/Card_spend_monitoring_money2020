@@ -427,7 +427,7 @@ export function initTheme() {
 }
 ```
 
-Switch markup: two buttons with `aria-pressed`, placed in the page header after Sign out.
+Switch markup: two buttons with `aria-pressed`, fixed to the bottom-left corner of the page.
 
 ```html
 <div class="theme-toggle" role="group" aria-label="Colour theme">
