@@ -20,11 +20,10 @@ All colour values below were read from the running app, so they are the values t
 
 | Item | Behaviour |
 |---|---|
-| Choices | **Light**, **Dark**, **System**. System is the default. |
-| Where the choice is stored | `localStorage["ds-theme"]` holds `light` or `dark`. Choosing System removes the key. |
+| Choices | **Light** and **Dark**. Dark is the default. |
+| Where the choice is stored | `localStorage["ds-theme"]` holds `light` or `dark`. With no key the page opens in Dark. |
 | How the theme is applied | The resolved theme is always written to `<html data-theme="light|dark">`. All CSS keys off this attribute. |
 | No flash of the wrong theme | A tiny inline script in `<head>` sets `data-theme` before the first paint (see §9.3). |
-| System mode | Follows `prefers-color-scheme` and updates live when the OS setting changes. |
 | During the swap | The class `ds-theme-switching` on `<html>` disables transitions for two frames, so every component changes at once. |
 | Other tabs | A change made in one tab is picked up by other open tabs through the `storage` event. |
 
@@ -390,27 +389,25 @@ Put this in `<head>`, **before** any stylesheet, so the first paint uses the rig
 <meta name="color-scheme" content="dark light" />
 <script>
   (function () {
-    var pref = 'system';
+    var pref = 'dark';
     try { var v = localStorage.getItem('ds-theme'); if (v === 'light' || v === 'dark') pref = v; } catch (e) {}
-    var light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+    var light = pref === 'light';
     document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
   })();
 </script>
 ```
 
-This is the controller for the Light / Dark / System switch:
+This is the controller for the Light / Dark switch:
 
 ```js
 const KEY = 'ds-theme';
-const media = matchMedia('(prefers-color-scheme: light)');
 
-export function getPreference() {
+export function getPreference() {                      // 'light' | 'dark' (default dark)
   try { const v = localStorage.getItem(KEY); if (v === 'light' || v === 'dark') return v; } catch {}
-  return 'system';
+  return 'dark';
 }
 
-function apply(pref) {
-  const theme = pref === 'system' ? (media.matches ? 'light' : 'dark') : pref;
+function apply(theme) {
   const root = document.documentElement;
   if (root.getAttribute('data-theme') === theme) return;
   root.classList.add('ds-theme-switching');            // swap every component at once
@@ -418,25 +415,24 @@ function apply(pref) {
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('ds-theme-switching')));
 }
 
-export function setPreference(pref) {                  // 'light' | 'dark' | 'system'
-  try { pref === 'system' ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, pref); } catch {}
+export function setPreference(pref) {                  // 'light' | 'dark'
+  if (pref !== 'light' && pref !== 'dark') return;
+  try { localStorage.setItem(KEY, pref); } catch {}
   apply(pref);
 }
 
 export function initTheme() {
   apply(getPreference());
-  media.addEventListener('change', () => { if (getPreference() === 'system') apply('system'); });
   addEventListener('storage', (e) => { if (e.key === KEY) apply(getPreference()); });   // other tabs
 }
 ```
 
-Switch markup: three buttons with `aria-pressed`, placed at the bottom of the sidebar.
+Switch markup: two buttons with `aria-pressed`, placed in the page header after Sign out.
 
 ```html
 <div class="theme-toggle" role="group" aria-label="Colour theme">
-  <button type="button" data-pref="light"  aria-pressed="false">Light</button>
-  <button type="button" data-pref="dark"   aria-pressed="false">Dark</button>
-  <button type="button" data-pref="system" aria-pressed="true">System</button>
+  <button type="button" data-pref="light" aria-pressed="false">Light</button>
+  <button type="button" data-pref="dark"  aria-pressed="true">Dark</button>
 </div>
 ```
 
@@ -445,7 +441,7 @@ Switch markup: three buttons with `aria-pressed`, placed at the bottom of the si
 | File | What it holds |
 |---|---|
 | `frontend/index.html` | Pre-paint theme script |
-| `frontend/src/theme.ts` | Theme controller (Light / Dark / System, OS and other-tab sync) |
+| `frontend/src/theme.ts` | Theme controller (Light / Dark, other-tab sync) |
 | `frontend/src/tokens.css` | All `--ds-*` tokens. **Later blocks override earlier ones.** The "Green & Mint" block and the appended blocks after it are the current values. |
 | `frontend/src/design-system.css` | Component styles. Loaded last. The "Green & Mint" section and the blocks after it are current. |
 | `frontend/src/theme.css`, `index.css`, `components.css` | Older aliases (`--color-*`) mapped onto the `--ds-*` tokens |
