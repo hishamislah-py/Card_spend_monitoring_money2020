@@ -30,7 +30,7 @@
     --amber: var(--ds-warning); --amber-soft: var(--ds-warning-subtle); --amber-line: var(--ds-warning-border);
     --grey-soft: var(--ds-bg-neutral-tint); --grey-line: var(--ds-border-default); --fresh: var(--ds-warning-subtle);
   }
-  .theme-toggle { display: flex; flex: none; gap: 4px; padding: 4px; border-radius: 8px;
+  .theme-toggle { position: fixed; left: 16px; bottom: 16px; z-index: 15; display: flex; gap: 4px; padding: 4px; border-radius: 8px;
                   background: var(--ds-shell-bg); border: 1px solid var(--ds-shell-border); box-shadow: var(--ds-card-shadow); }
   .theme-toggle button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ds-shell-text);
                          font-size: 12.5px; font-weight: var(--ds-weight-semibold); cursor: pointer; }
@@ -121,7 +121,6 @@
 </script>
 <script>
 "use strict";
-const THEME_TOGGLE = document.querySelector(".theme-toggle");  // lives in the header; moved there on each render
 
 // The simulator plays the agent's owner and the AI agent. Every button sends a real request through the normal
 // live endpoints; the server applies the same card controls and agent monitoring rules as a scenario replay.
@@ -277,8 +276,7 @@ function render() {
       h("span", { class: "live" }, h("span", { class: "dot" }), "Live"),
       h("span", { class: "sim" }, "Synthetic data · you play the owner and the AI agent"),
       h("a", { class: "open", href: "/", target: "dashboard" }, "Open dashboard ↗"),
-      S.authEnabled ? h("a", { class: "signout", href: "/logout" }, "Sign out") : null,
-      THEME_TOGGLE),
+      S.authEnabled ? h("a", { class: "signout", href: "/logout" }, "Sign out") : null),
     h("div", { class: "cols" }, ownerColumn(), agentColumn()),
     h("div", { class: "foot" }, h("button", { class: "btn", "data-key": "reset", disabled: !!S.busy, onclick: resetSession },
       "Reset live session"))));
