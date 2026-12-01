@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark light" />
   <title>Green and Mint theme demo</title>
-  <!-- Theme before first paint: stored choice, else the operating system. -->
+  <!-- Theme before first paint: stored choice, else dark. -->
   <script>
     (function () {
-      var pref = 'system';
+      var pref = 'dark';
       try { var v = localStorage.getItem('ds-theme'); if (v === 'light' || v === 'dark') pref = v; } catch (e) {}
-      var light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+      var light = pref === 'light';
       document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
     })();
   </script>
@@ -47,7 +47,6 @@
       <div class="theme-toggle" role="group" aria-label="Colour theme">
         <button type="button" data-pref="light" aria-pressed="false">Light</button>
         <button type="button" data-pref="dark" aria-pressed="false">Dark</button>
-        <button type="button" data-pref="system" aria-pressed="false">System</button>
       </div>
     </nav>
     <main>
@@ -88,19 +87,16 @@
   <script>
     // Same controller as theme.js, inlined so the demo also works when opened straight from disk (file://).
     const KEY = 'ds-theme';
-    const media = matchMedia('(prefers-color-scheme: light)');
-    function getPreference() { try { const v = localStorage.getItem(KEY); if (v === 'light' || v === 'dark') return v; } catch {} return 'system'; }
-    function apply(pref) {
-      const theme = pref === 'system' ? (media.matches ? 'light' : 'dark') : pref;
+    function getPreference() { try { const v = localStorage.getItem(KEY); if (v === 'light' || v === 'dark') return v; } catch {} return 'dark'; }
+    function apply(theme) {
       const root = document.documentElement;
       if (root.getAttribute('data-theme') === theme) return;
       root.classList.add('ds-theme-switching'); root.setAttribute('data-theme', theme);
       requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('ds-theme-switching')));
     }
-    function setPreference(pref) { try { pref === 'system' ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, pref); } catch {} apply(pref); }
+    function setPreference(pref) { try { localStorage.setItem(KEY, pref); } catch {} apply(pref); }
     function initTheme() {
       apply(getPreference());
-      media.addEventListener('change', () => { if (getPreference() === 'system') apply('system'); });
       addEventListener('storage', (e) => { if (e.key === KEY) { apply(getPreference()); sync(); } });
     }
     const buttons = document.querySelectorAll('.theme-toggle button');
